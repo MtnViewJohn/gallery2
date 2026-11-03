@@ -372,8 +372,6 @@ type Msg
   | TranslateText
   | Cfdg2Read String
   | TranslateFile (List File.File)
-  | TickTock Posix
-  | IsVisible String
   | WindowVisible Browser.Events.Visibility
 
 
@@ -1180,8 +1178,6 @@ update msg model =
     Cfdg2Read cfdg2 ->
       ({model | cfdg2text = cfdg2, cfdg3text = "", errorMessage = ""}, translateText model)
     TranslateText -> ({model | cfdg3text = "", errorMessage = ""}, translateText model)
-    TickTock _ -> (model, checkVisible "moreplease")
-    IsVisible _ -> (model, Nav.replaceUrl model.key ("#" ++ model.designList.nextlink))
     WindowVisible vis -> ({model | windowVisibility = vis}, Cmd.none)
 
 makeQuery : Model -> String
@@ -2144,16 +2140,5 @@ decodeCfdg3 =
 
 
 subscriptions : Model -> Sub Msg
-subscriptions model = 
-  Sub.batch 
-  ( scrolledToElement TryScroll ::
-    if model.viewMode == Designs && 
-       model.designList.nextlink /= ""  && 
-       model.windowVisibility == Browser.Events.Visible then
-      [ Time.every 250.0 TickTock
-      , isVisible IsVisible
-      ]
-    else
-      []
-  )
+subscriptions model = scrolledToElement TryScroll
   
