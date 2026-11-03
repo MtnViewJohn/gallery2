@@ -35,7 +35,7 @@ fi
 
 echo "Compressing..."
 
-gzip -9 <build/main-min.js >/Users/john/Sites/cfa2/gallery2/build/main.js.gz
+gzip -9 <build/main-min.js >/Users/john/Projects/cfa/gallery2/build/main.js.gz
 
 echo "Done!"
 
