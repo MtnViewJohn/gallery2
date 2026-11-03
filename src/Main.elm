@@ -434,13 +434,21 @@ update msg model =
         model_ = {model | limitCC = cc}
         url_ = (makeQuery model_) ++ "#" ++ model_.designList.thislink
       in
-        (model_, Nav.pushUrl model_.key url_)
+        (model_, Cmd.batch
+          [ Nav.pushUrl model_.key url_
+          , scrollToElement "CFAheader"
+          ]
+        )
     SwitchTo size ->
       let
         model_ = {model | designMode = size}
         url_ = (makeQuery model_) ++ "#" ++ model_.designList.thislink
       in
-        (model_, Nav.pushUrl model_.key url_)
+        (model_, Cmd.batch
+          [ Nav.pushUrl model_.key url_
+          , scrollToElement "CFAheader"
+          ]
+        )
     LoadDesigns newHash ->
       (model, Nav.replaceUrl model.key ("#" ++ newHash))
     NewURL loc ->
