@@ -600,12 +600,20 @@ update msg model =
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
                 in
                   ( {model_  | designList = zeroList }
-                  , Nav.replaceUrl model_.key (makeUri "#user" [name, String.fromInt start, String.fromInt dcount]))
+                  , Cmd.batch
+                    [ Nav.replaceUrl model_.key (makeUri "#user" [name, String.fromInt start, String.fromInt dcount])
+                    , scrollToElement "CFAheader"
+                    ]
+                  )
               AuthorInit2 name_enc ->
                 let
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
                 in
-                  (model_, Nav.replaceUrl model_.key (makeUri "#user" [name, "0", String.fromInt dcount]))
+                  ( model_, Cmd.batch
+                    [ Nav.replaceUrl model_.key (makeUri "#user" [name, "0", String.fromInt dcount])
+                    , scrollToElement "CFAheader"
+                    ]
+                  )
               Faves name_enc start count ->
                 let
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
@@ -617,7 +625,11 @@ update msg model =
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
                 in
                   ({model_ | designList = zeroList }
-                  , Nav.replaceUrl model_.key (makeUri "#faves" [name, String.fromInt start, String.fromInt dcount]))
+                  , Cmd.batch
+                    [ Nav.replaceUrl model_.key (makeUri "#faves" [name, String.fromInt start, String.fromInt dcount])
+                    , scrollToElement "CFAheader"
+                    ]
+                  )
               Newest start count ->
                 updateDesigns "Latest" model_ "newest" start count
               NewestInit start ->
@@ -627,29 +639,49 @@ update msg model =
                     _ -> model_.user
                 in
                   ({model_ | designList = zeroList, user = user_}
-                  , Nav.replaceUrl model_.key (makeUri "#newest" [String.fromInt start, String.fromInt dcount]))
+                  , Cmd.batch
+                    [ Nav.replaceUrl model_.key (makeUri "#newest" [String.fromInt start, String.fromInt dcount])
+                    , scrollToElement "CFAheader"
+                    ] 
+                  )
               Oldest start count ->
                 updateDesigns "Oldest" model_ "oldest" start count
               OldestInit start ->
                 ({model_ | designList = zeroList }
-                , Nav.replaceUrl model_.key (makeUri "#oldest" [String.fromInt start, String.fromInt dcount]))
+                , Cmd.batch
+                  [ Nav.replaceUrl model_.key (makeUri "#oldest" [String.fromInt start, String.fromInt dcount])
+                  , scrollToElement "CFAheader"
+                  ]
+                )
               Title start count ->
                 updateDesigns "Title" model_ "title" start count
               TitleInit start ->
                 ({model_ | designList = zeroList }
-                , Nav.replaceUrl model_.key (makeUri "#title" [String.fromInt start, String.fromInt dcount]))
+                , Cmd.batch
+                  [ Nav.replaceUrl model_.key (makeUri "#title" [String.fromInt start, String.fromInt dcount])
+                  , scrollToElement "CFAheader"
+                  ]
+                )
               TitleIndex title ->
                 (model_, getTitle model_ title)
               Popular start count ->
                 updateDesigns "Likes" model_ "popular" start count
               PopularInit start ->
                 ({model_ | designList = zeroList }
-                , Nav.replaceUrl model_.key (makeUri "#popular" ["0", String.fromInt dcount]))
+                , Cmd.batch
+                  [ Nav.replaceUrl model_.key (makeUri "#popular" ["0", String.fromInt dcount])
+                  , scrollToElement "CFAheader"
+                  ]
+                )
               RandomDes seed start count ->
                 updateDesigns "Random" model_ ("random/" ++ (String.fromInt seed)) start count
               RandomInit seed start ->
                 ({model_ | designList = zeroList }
-                , Nav.replaceUrl model_.key (makeUri "#random" [String.fromInt seed, "0", String.fromInt dcount]))
+                , Cmd.batch
+                  [ Nav.replaceUrl model_.key (makeUri "#random" [String.fromInt seed, "0", String.fromInt dcount])
+                  , scrollToElement "CFAheader"
+                  ]
+                )
               RandomSeed ->
                 (model_, Random.generate NewSeed (Random.int 1 1000000000))
               Tag tag_enc start count ->
@@ -662,7 +694,11 @@ update msg model =
                   tag = Maybe.withDefault "" (Url.percentDecode tag_enc)
                 in
                   ({model_ | designList = zeroList }
-                  , Nav.replaceUrl model_.key (makeUri "#tag" [tag, "0", String.fromInt dcount]))
+                  , Cmd.batch
+                    [ Nav.replaceUrl model_.key (makeUri "#tag" [tag, "0", String.fromInt dcount])
+                    , scrollToElement "CFAheader"
+                    ]
+                  )
               ShowTags tagType ->
                 let
                   comp = 
