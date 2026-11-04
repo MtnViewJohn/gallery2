@@ -116,6 +116,7 @@ type alias Model =
   { user : Session
   , loginform : Login.Model
   , key : Nav.Key
+  , currentYear : Int
   , title : String
   , limitCC : Bool
   , authorLookup : String
@@ -155,6 +156,7 @@ initModel backend loc key =
   ( { user              = LoginPending
     , loginform         = Login.initModel
     , key               = key
+    , currentYear       = 2006
     , title             = "Gallery"
     , limitCC           = False
     , authorLookup      = ""
@@ -182,7 +184,10 @@ initModel backend loc key =
     , cfdg2text         = ""
     , cfdg3text         = ""
     }
-  , loginSession backend
+  , Cmd.batch
+    [ loginSession backend
+    , Task.perform GetYear Time.now
+    ]
   )
 
 designMap : (Design.DisplayDesign -> Design.DisplayDesign) -> DesignList -> DesignList
@@ -263,8 +268,10 @@ type Route
   | FavesInit String Int
   | Newest Int Int
   | NewestInit Int
+  | NewestIndex Int
   | Oldest Int Int
   | OldestInit Int
+  | OldestIndex Int
   | Title Int Int
   | TitleInit Int
   | TitleIndex String
@@ -276,7 +283,9 @@ type Route
   | Tag String Int Int
   | TagInit String Int
   | ShowTags String
-  | Users String Int Int
+  | Users String Int
+  | UserNameIndex String
+  | UserJoinedIndex Int
   | ShowTranslate Int
 
 
@@ -299,8 +308,10 @@ router =
     , Url.map FavesInit (Url.s "faves" </> Url.string </> int)
     , Url.map Newest (Url.s "newest" </> int </> int)
     , Url.map NewestInit (Url.s "newest" </> int)
+    , Url.map NewestIndex (Url.s "newestindex" </> int)
     , Url.map Oldest (Url.s "oldest" </> int </> int)
     , Url.map OldestInit (Url.s "oldest" </> int)
+    , Url.map OldestIndex (Url.s "oldestindex" </> int)
     , Url.map Title (Url.s "title" </> int </> int)
     , Url.map TitleInit (Url.s "title" </> int)
     , Url.map TitleIndex (Url.s "titleindex" </> Url.string)
@@ -312,7 +323,9 @@ router =
     , Url.map Tag (Url.s "tag" </> Url.string </> int </> int)
     , Url.map TagInit (Url.s "tag" </> Url.string </> int)
     , Url.map ShowTags (Url.s "tags" </> Url.string)
-    , Url.map Users (Url.s "users" </> Url.string </> Url.int </> Url.int)
+    , Url.map Users (Url.s "users" </> Url.string </> Url.int)
+    , Url.map UserNameIndex (Url.s "usernameindex" </> Url.string)
+    , Url.map UserJoinedIndex (Url.s "userjoinedindex" </> int)
     , Url.map ShowTranslate (Url.s "translate" </> Url.int)
     ]
 
@@ -346,6 +359,7 @@ type Msg
   | NewSeed Int
   | NewMiniSeed Int Int
   | LoadDesign Posix
+  | GetYear Posix
   | NewDesign (Result Http.Error DesignTags)
   | NewEditDesign (Result Http.Error Design.EditDesign)
   | NewDesigns (Result Http.Error DesignList)
@@ -357,7 +371,7 @@ type Msg
   | NewComments (Result Http.Error CommentList)
   | NewComment (Result Http.Error Comment.Comment)
   | RemoveComment (Result Http.Error CommentID)
-  | GotTitleIndex (Result Http.Error Int)
+  | GotIndex String (Result Http.Error Int)
   | GotTags (Result Http.Error (List TagInfo))
   | NewUsers (Result Http.Error UserList)
   | NewFaves (Result Http.Error FaveInfo)
@@ -652,6 +666,8 @@ update msg model =
                     , scrollToElement "CFAheader"
                     ] 
                   )
+              NewestIndex year ->
+                (model_, getNewest model_ year)
               Oldest start count ->
                 updateDesigns "Oldest" model_ "oldest" start count
               OldestInit start ->
@@ -661,6 +677,8 @@ update msg model =
                   , scrollToElement "CFAheader"
                   ]
                 )
+              OldestIndex year ->
+                (model_, getOldest model_ year)
               Title start count ->
                 updateDesigns "Title" model_ "title" start count
               TitleInit start ->
@@ -725,7 +743,7 @@ update msg model =
                     }
                   , Cmd.none
                   )
-              Users utype start count ->
+              Users utype start ->
                 let
                   (userOrder_, valid) = case utype of
                     "name"     -> (UserOrder ASC  None None, True)
@@ -741,10 +759,14 @@ update msg model =
                               , userOrder = userOrder_
                               , title = "Gallery - User list"
                       }
-                    , getUsers ("users/" ++ utype) start count model_
+                    , getUsers ("users/" ++ utype) start 25 model_
                     )
                   else
                     (model_, Cmd.none)
+              UserNameIndex name ->
+                (model_, getUserName model_ name)
+              UserJoinedIndex year ->
+                (model_, getUserJoined model_ year)
               ShowTranslate idint ->
                 ( {model_ | viewMode = Translation
                           , cfdg3text = ""
@@ -856,6 +878,8 @@ update msg model =
           in
             ({model | editDesign = Just edesign_}, Cmd.none)
         _ -> (model, Cmd.none)
+    GetYear time ->
+      ({model | currentYear = Time.toYear Time.utc time}, Cmd.none)
     NewDesign designResult ->
       case designResult of
         Ok dt ->
@@ -1060,11 +1084,11 @@ update msg model =
               in
                 ({model | designList = designList_, errorInfo = Ok "Comment deleted"}, Cmd.none)
         Err error -> ({model | errorInfo = Err error}, Cmd.none)
-    GotTitleIndex indexResult ->
+    GotIndex urlBase indexResult ->
       case indexResult of
         Ok index ->
           ( { model | errorInfo = Ok "Title index"}
-          , Nav.pushUrl model.key ("#title/" ++ (String.fromInt index))
+          , Nav.pushUrl model.key (urlBase ++ (String.fromInt index))
           )
         Err error ->
           ({model | errorInfo = Err error}, Cmd.none)
@@ -1248,10 +1272,17 @@ designString des =
   else
     String.fromInt des
 
-makeIndexLink : Char -> List (Html Msg)
-makeIndexLink c =
-  [ a [class "letterref", href ("#titleindex/" ++ (String.fromChar c))] 
+makeIndexLink : String -> Char -> List (Html Msg)
+makeIndexLink indexType c =
+  [ a [class "letterref", href ("#" ++ indexType ++ "index/" ++ (String.fromChar c))] 
       [b [] [text (String.fromChar c)]]
+  , text " "
+  ]
+
+makeDateLink : String -> Int -> List (Html Msg)
+makeDateLink indexType y =
+  [ a [class "letterref", href ("#" ++ indexType ++ "index/" ++ (String.fromInt y))] 
+      [b [] [text ("'" ++ (String.right 2 (String.fromInt y)))]]
   , text " "
   ]
 
@@ -1297,8 +1328,8 @@ makeDownBar pending dlist =
         ] []]
 
 
-makeHeader : String -> Html Msg
-makeHeader thislink =
+makeHeader : String -> Int -> Html Msg
+makeHeader thislink thisYear =
   let
     urlparts = String.split "/" thislink
     urlname = Maybe.withDefault "" (List.head <| (List.drop 1) <| urlparts)
@@ -1313,7 +1344,47 @@ makeHeader thislink =
       div []
         ([ a [class "letterref", href "#title/0"] [b [] [text "all"]], text " "]
         ++
-        List.concat (List.map makeIndexLink (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        List.concat (List.map (makeIndexLink "title") (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        ++ [hr [][]])
+    "users" ->
+      case urlname of
+        "name" ->
+          div []
+            ([ a [class "letterref", href "#users/name/0"] [b [] [text "all"]], text " "]
+            ++
+            List.concat (List.map (makeIndexLink "username") (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+            ++ [hr [][]])
+        "name_d" ->
+          div []
+            ([ a [class "letterref", href "#users/name/0"] [b [] [text "all"]], text " "]
+            ++
+            List.concat (List.map (makeIndexLink "username") (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+            ++ [hr [][]])
+        "joined" ->
+          div []
+            ([ a [class "letterref", href "#users/joined/0/"] [b [] [text "all"]], text " "]
+            ++
+            List.concat (List.map (makeDateLink "userjoined") (List.range 2006 thisYear))
+            ++ [hr [][]])
+        "joined_d" ->
+          div []
+            ([ a [class "letterref", href "#users/joined/0/"] [b [] [text "all"]], text " "]
+            ++
+            List.concat (List.map (makeDateLink "userjoined") (List.range 2006 thisYear))
+            ++ [hr [][]])
+        _ ->
+          text ""
+    "newest" ->
+      div []
+        ([ a [class "letterref", href "#newest/0"] [b [] [text "all"]], text " "]
+        ++
+        List.concat (List.map (makeDateLink "newest") (List.range 2006 thisYear))
+        ++ [hr [][]])
+    "oldest" ->
+      div []
+        ([ a [class "letterref", href "#oldest/0"] [b [] [text "all"]], text " "]
+        ++
+        List.concat (List.map (makeDateLink "oldest") (List.range 2006 thisYear))
         ++ [hr [][]])
     "faves" ->
       makeTabs 
@@ -1354,7 +1425,7 @@ makeViewConfig model size =
 
 viewDesigns : Model -> List (Html Msg)
 viewDesigns model =
-  (makeHeader model.currentHash)
+  (makeHeader model.currentHash model.currentYear)
   ::
   [ (makeUpBar model.pendingLoad model.designList)
   , div [] 
@@ -1377,38 +1448,40 @@ viewUsers model =
   if List.isEmpty model.userList.users then
     [ text "Nothing to show" ]
   else
-  [ div []
-    [ makePNlink "Previous" model.userList.count model.userList.prevlink
-    , text " "
-    , makePNlink "Next" model.userList.count model.userList.nextlink
-    ]
-  , table [class "tagstable"]
-    ( [ thead [] 
-        [ tr [] 
-          [ case model.userOrder.name of
-              ASC  -> th [align "left", class "usernames"] [a [href "#users/name_d/0/25"] [text "User name ↑"]]
-              DESC -> th [align "left", class "usernames"] [a [href "#users/name/0/25"] [text "User name ↓"]]
-              None -> th [align "left", class "usernames"] [a [href "#users/name/0/25"] [text "User name"]]
-          , case model.userOrder.posts of
-              ASC  -> th [align "right"] [a [href "#users/posts_d/0/25"] [text "Post count ↑"]]
-              DESC -> th [align "right"] [a [href "#users/posts/0/25"] [text "Post count ↓"]]
-              None -> th [align "right"] [a [href "#users/posts/0/25"] [text "Post count"]]
-          , case model.userOrder.join of
-              ASC  -> th [align "right", class "dates"] [a [href "#users/joined_d/0/25"] [text "Join date ↑"]]
-              DESC -> th [align "right", class "dates"] [a [href "#users/joined/0/25"] [text "Join date ↓"]]
-              None -> th [align "right", class "dates"] [a [href "#users/joined/0/25"] [text "Join date"]]
+    (makeHeader model.currentHash model.currentYear)
+    ::
+    [ div []
+      [ makePNlink "Previous" model.userList.count model.userList.prevlink
+      , text " "
+      , makePNlink "Next" model.userList.count model.userList.nextlink
+      ]
+    , table [class "tagstable"]
+      ( [ thead [] 
+          [ tr [] 
+            [ case model.userOrder.name of
+                ASC  -> th [align "left", class "usernames"] [a [href "#users/name_d/0"] [text "User name ▲"]]
+                DESC -> th [align "left", class "usernames"] [a [href "#users/name/0"] [text "User name ▼"]]
+                None -> th [align "left", class "usernames"] [a [href "#users/name/0"] [text "User name"]]
+            , case model.userOrder.posts of
+                ASC  -> th [align "right"] [a [href "#users/posts_d/0"] [text "Post count ▲"]]
+                DESC -> th [align "right"] [a [href "#users/posts/0"] [text "Post count ▼"]]
+                None -> th [align "right"] [a [href "#users/posts/0"] [text "Post count"]]
+            , case model.userOrder.join of
+                ASC  -> th [align "right", class "dates"] [a [href "#users/joined_d/0"] [text "Join date ▲"]]
+                DESC -> th [align "right", class "dates"] [a [href "#users/joined/0"] [text "Join date ▼"]]
+                None -> th [align "right", class "dates"] [a [href "#users/joined/0"] [text "Join date"]]
+            ]
           ]
         ]
+      ++
+        List.map viewMiniUser model.userList.users
+      )
+    , div []
+      [ makePNlink "Previous" model.userList.count model.userList.prevlink
+      , text " "
+      , makePNlink "Next" model.userList.count model.userList.nextlink
       ]
-    ++
-      List.map viewMiniUser model.userList.users
-    )
-  , div []
-    [ makePNlink "Previous" model.userList.count model.userList.prevlink
-    , text " "
-    , makePNlink "Next" model.userList.count model.userList.nextlink
     ]
-  ]
 
 radio : String -> msg -> Bool -> Html msg
 radio value msg isChecked =
@@ -1489,7 +1562,7 @@ view model =
         , li [] [ a [href "#title/0"]  [text "By Title" ]]
         , li [] [ a [href "#popular/0"] [text "Most Likes" ]]
         , li [] [ a [href "#random"] [text "Random" ]]
-        , li [] [ a [href "#users/name/0/25"] [text "People" ]]
+        , li [] [ a [href "#users/name/0"] [text "People" ]]
         , li [] [ a [href "#tags/tag"] [text "Design Tags"] ]
         , li [] [ a [href "#translate/0"] [text "Version Translator"]]
         ]
@@ -2089,7 +2162,83 @@ getTitle model title =
       , headers = []
       , url = url
       , body = Http.emptyBody
-      , expect = Http.expectJson GotTitleIndex decodeTitleIndex
+      , expect = Http.expectJson (GotIndex "#title/") decodeTitleIndex
+      , timeout = Nothing
+      , tracker = Nothing
+      }
+
+getNewest : Model -> Int -> Cmd Msg
+getNewest model year =
+  let
+    url = 
+      if model.limitCC then
+        model.backend ++ "/ccnewestindex/" ++ (String.fromInt year)
+      else
+        model.backend ++ "/newestindex/" ++ (String.fromInt year)
+  in
+    maybeRiskyRequest model.backend
+      { method = "GET"
+      , headers = []
+      , url = url
+      , body = Http.emptyBody
+      , expect = Http.expectJson (GotIndex "#newest/") decodeTitleIndex
+      , timeout = Nothing
+      , tracker = Nothing
+      }
+
+getOldest : Model -> Int -> Cmd Msg
+getOldest model year =
+  let
+    url = 
+      if model.limitCC then
+        model.backend ++ "/ccoldestindex/" ++ (String.fromInt year)
+      else
+        model.backend ++ "/oldestindex/" ++ (String.fromInt year)
+  in
+    maybeRiskyRequest model.backend
+      { method = "GET"
+      , headers = []
+      , url = url
+      , body = Http.emptyBody
+      , expect = Http.expectJson (GotIndex "#oldest/") decodeTitleIndex
+      , timeout = Nothing
+      , tracker = Nothing
+      }
+
+getUserName : Model -> String -> Cmd Msg
+getUserName model name =
+  let
+    url =
+      if model.userOrder.name == DESC then
+        model.backend ++ "/descusernameindex/" ++ (Url.percentEncode name)
+      else
+        model.backend ++ "/usernameindex/" ++ (Url.percentEncode name)
+  in
+    maybeRiskyRequest model.backend
+      { method = "GET"
+      , headers = []
+      , url = url
+      , body = Http.emptyBody
+      , expect = Http.expectJson (GotIndex "#users/name/") decodeTitleIndex
+      , timeout = Nothing
+      , tracker = Nothing
+      }
+
+getUserJoined : Model -> Int -> Cmd Msg
+getUserJoined model year =
+  let
+    url =
+      if model.userOrder.join == DESC then
+        model.backend ++ "/descuserjoinedindex/" ++ (String.fromInt year)
+      else
+        model.backend ++ "/userjoinedindex/" ++ (String.fromInt year)
+  in
+    maybeRiskyRequest model.backend
+      { method = "GET"
+      , headers = []
+      , url = url
+      , body = Http.emptyBody
+      , expect = Http.expectJson (GotIndex "#users/joined/") decodeTitleIndex
       , timeout = Nothing
       , tracker = Nothing
       }
