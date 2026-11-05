@@ -65,6 +65,7 @@ type alias UserList =
   , prevlink : String
   , nextlink : String
   , thislink : String
+  , start : Int
   , count : Int
   }
 
@@ -93,13 +94,21 @@ type alias Flags =
   { backend : String
   }
 
-type OrderT = ASC | DESC | None
+type OrderT = ASC | DESC
+
+toggleOrder: OrderT -> OrderT
+toggleOrder oldOrder =
+  case oldOrder of
+    ASC -> DESC
+    DESC -> ASC
 
 type alias UserOrder =
   { name : OrderT
   , posts : OrderT
   , join : OrderT
   }
+
+type UserSort = Name | Posts | Joined
 
 type alias Cfdg3Info =
   { text : String
@@ -136,6 +145,7 @@ type alias Model =
   , tagList : List TagInfo
   , userList : UserList
   , userOrder : UserOrder
+  , userSort : UserSort
   , errorMessage : String
   , initUrl : String
   , currentHash : String
@@ -149,7 +159,7 @@ zeroList : DesignList
 zeroList = DesignList Array.empty "" "" "" 0 0 ""
 
 zeroUList : UserList
-zeroUList = UserList [] "" "" "" 0
+zeroUList = UserList [] "" "" "" 0 25
 
 initModel : String -> Url -> Nav.Key -> (Model, Cmd Msg)
 initModel backend loc key = 
@@ -175,7 +185,8 @@ initModel backend loc key =
     , showFans          = False
     , tagList           = []
     , userList          = zeroUList
-    , userOrder         = UserOrder ASC None None
+    , userOrder         = UserOrder ASC DESC ASC
+    , userSort          = Name
     , errorMessage      = ""
     , initUrl           = Url.toString loc
     , currentHash       = Maybe.withDefault "" loc.fragment
@@ -283,7 +294,8 @@ type Route
   | Tag String Int Int
   | TagInit String Int
   | ShowTags String
-  | Users String Int
+  | Users String
+  | UsersInit String String
   | UserNameIndex String
   | UserJoinedIndex Int
   | ShowTranslate Int
@@ -323,7 +335,8 @@ router =
     , Url.map Tag (Url.s "tag" </> Url.string </> int </> int)
     , Url.map TagInit (Url.s "tag" </> Url.string </> int)
     , Url.map ShowTags (Url.s "tags" </> Url.string)
-    , Url.map Users (Url.s "users" </> Url.string </> Url.int)
+    , Url.map Users (Url.s "users" </> Url.string)
+    , Url.map UsersInit (Url.s "users" </> Url.string </> Url.string)
     , Url.map UserNameIndex (Url.s "usernameindex" </> Url.string)
     , Url.map UserJoinedIndex (Url.s "userjoinedindex" </> int)
     , Url.map ShowTranslate (Url.s "translate" </> Url.int)
@@ -743,26 +756,62 @@ update msg model =
                     }
                   , Cmd.none
                   )
-              Users utype start ->
+              Users numStr ->
                 let
-                  (userOrder_, valid) = case utype of
-                    "name"     -> (UserOrder ASC  None None, True)
-                    "posts"    -> (UserOrder None ASC  None, True)
-                    "joined"   -> (UserOrder None None ASC , True)
-                    "name_d"   -> (UserOrder DESC None None, True)
-                    "posts_d"  -> (UserOrder None DESC None, True)
-                    "joined_d" -> (UserOrder None None DESC, True)
-                    _          -> (UserOrder None None None, False)
+                  num = Maybe.withDefault 0 (String.toInt numStr)
+                  start = 
+                    if (String.startsWith "+" numStr) || (String.startsWith "-" numStr) then
+                      clamp 0 1000000 (model_.userList.start + num)
+                    else
+                      num
+                  verb = 
+                    case model_.userSort of
+                      Name ->
+                        case model_.userOrder.name of
+                          ASC  -> "name"
+                          DESC -> "name_d"
+                      Posts ->
+                        case model_.userOrder.posts of 
+                          ASC  -> "posts"
+                          DESC -> "posts_d"
+                      Joined ->
+                        case model_.userOrder.join of
+                          ASC  -> "joined"
+                          DESC -> "joined_d"
                 in
-                  if valid then
-                    ( {model_ | viewMode = People
-                              , userOrder = userOrder_
-                              , title = "Gallery - User list"
-                      }
-                    , getUsers ("users/" ++ utype) start 25 model_
+                  ( {model_ | viewMode = People
+                            , title = "Gallery - User list"
+                    }
+                  , getUsers ("users/" ++ verb) start model_
+                  )
+              UsersInit column ordering ->
+                if column == "toggle" then
+                  let
+                    oldUserOrder = model_.userOrder
+                    newUserOrder = case ordering of
+                      "0" -> {oldUserOrder | name  = toggleOrder oldUserOrder.name}
+                      "1" -> {oldUserOrder | posts = toggleOrder oldUserOrder.posts}
+                      "2" -> {oldUserOrder | join  = toggleOrder oldUserOrder.join}
+                      _ -> model_.userOrder
+                    newUrl = case (model_.userSort, ordering) of
+                      (Name,   "0") -> "#users/0"
+                      (Posts,  "1") -> "#users/0"
+                      (Joined, "2") -> "#users/0"
+                      _ -> "#users/+0"
+                    in
+                      ( {model_ | userOrder = newUserOrder}
+                      , Nav.replaceUrl model.key newUrl
+                      )
+                else
+                  let
+                    newUserSort = case column of
+                      "posts" -> Posts
+                      "joined" -> Joined
+                      _ -> Name
+                  in
+                    ( {model_ | userSort = newUserSort}
+                    , Nav.replaceUrl model.key "#users/0"
                     )
-                  else
-                    (model_, Cmd.none)
               UserNameIndex name ->
                 (model_, getUserName model_ name)
               UserJoinedIndex year ->
@@ -1286,11 +1335,23 @@ makeDateLink indexType y =
   , text " "
   ]
 
-makePNlink : String -> Int -> String -> Html Msg
-makePNlink type_ count url =
-  a [ href ("#" ++ url), 
-      style "visibility" <| if (String.isEmpty url) then "hidden" else "visible"]
-    [ b [] [text (type_ ++ " " ++ (String.fromInt count))]]
+makePNlink : String -> Int -> Int -> String -> Html Msg
+makePNlink type_ start count url =
+  let
+    countUrl = 
+      if count < 0 then
+        String.fromInt count
+      else
+        "+" ++ String.fromInt count
+    countText = 
+      if (start + count) < 0 then
+        String.fromInt start
+      else
+        String.fromInt (abs count)
+  in
+    a [ href ("#users/" ++ countUrl), 
+        style "visibility" <| if (String.isEmpty url) then "hidden" else "visible"]
+      [ b [] [text (type_ ++ " " ++ countText)]]
 
 makeUpBar : Bool -> DesignList -> Html Msg
 makeUpBar pending dlist =
@@ -1328,8 +1389,8 @@ makeDownBar pending dlist =
         ] []]
 
 
-makeHeader : String -> Int -> Html Msg
-makeHeader thislink thisYear =
+makeHeader : String -> Model -> Html Msg
+makeHeader thislink model =
   let
     urlparts = String.split "/" thislink
     urlname = Maybe.withDefault "" (List.head <| (List.drop 1) <| urlparts)
@@ -1347,44 +1408,32 @@ makeHeader thislink thisYear =
         List.concat (List.map (makeIndexLink "title") (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
         ++ [hr [][]])
     "users" ->
-      case urlname of
-        "name" ->
+      case model.userSort of
+        Name ->
           div []
             ([ a [class "letterref", href "#users/name/0"] [b [] [text "all"]], text " "]
             ++
             List.concat (List.map (makeIndexLink "username") (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
             ++ [hr [][]])
-        "name_d" ->
-          div []
-            ([ a [class "letterref", href "#users/name/0"] [b [] [text "all"]], text " "]
-            ++
-            List.concat (List.map (makeIndexLink "username") (String.toList "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
-            ++ [hr [][]])
-        "joined" ->
-          div []
-            ([ a [class "letterref", href "#users/joined/0/"] [b [] [text "all"]], text " "]
-            ++
-            List.concat (List.map (makeDateLink "userjoined") (List.range 2006 thisYear))
-            ++ [hr [][]])
-        "joined_d" ->
-          div []
-            ([ a [class "letterref", href "#users/joined/0/"] [b [] [text "all"]], text " "]
-            ++
-            List.concat (List.map (makeDateLink "userjoined") (List.range 2006 thisYear))
-            ++ [hr [][]])
-        _ ->
+        Posts ->
           text ""
+        Joined ->
+          div []
+            ([ a [class "letterref", href "#users/joined/0/"] [b [] [text "all"]], text " "]
+            ++
+            List.concat (List.map (makeDateLink "userjoined") (List.range 2006 model.currentYear))
+            ++ [hr [][]])
     "newest" ->
       div []
         ([ a [class "letterref", href "#newest/0"] [b [] [text "all"]], text " "]
         ++
-        List.concat (List.map (makeDateLink "newest") (List.range 2006 thisYear))
+        List.concat (List.map (makeDateLink "newest") (List.range 2006 model.currentYear))
         ++ [hr [][]])
     "oldest" ->
       div []
         ([ a [class "letterref", href "#oldest/0"] [b [] [text "all"]], text " "]
         ++
-        List.concat (List.map (makeDateLink "oldest") (List.range 2006 thisYear))
+        List.concat (List.map (makeDateLink "oldest") (List.range 2006 model.currentYear))
         ++ [hr [][]])
     "faves" ->
       makeTabs 
@@ -1425,7 +1474,7 @@ makeViewConfig model size =
 
 viewDesigns : Model -> List (Html Msg)
 viewDesigns model =
-  (makeHeader model.currentHash model.currentYear)
+  (makeHeader model.currentHash model)
   ::
   [ (makeUpBar model.pendingLoad model.designList)
   , div [] 
@@ -1448,40 +1497,54 @@ viewUsers model =
   if List.isEmpty model.userList.users then
     [ text "Nothing to show" ]
   else
-    (makeHeader model.currentHash model.currentYear)
-    ::
-    [ div []
-      [ makePNlink "Previous" model.userList.count model.userList.prevlink
-      , text " "
-      , makePNlink "Next" model.userList.count model.userList.nextlink
-      ]
-    , table [class "tagstable"]
-      ( [ thead [] 
-          [ tr [] 
-            [ case model.userOrder.name of
-                ASC  -> th [align "left", class "usernames"] [a [href "#users/name_d/0"] [text "User name ▲"]]
-                DESC -> th [align "left", class "usernames"] [a [href "#users/name/0"] [text "User name ▼"]]
-                None -> th [align "left", class "usernames"] [a [href "#users/name/0"] [text "User name"]]
-            , case model.userOrder.posts of
-                ASC  -> th [align "right"] [a [href "#users/posts_d/0"] [text "Post count ▲"]]
-                DESC -> th [align "right"] [a [href "#users/posts/0"] [text "Post count ▼"]]
-                None -> th [align "right"] [a [href "#users/posts/0"] [text "Post count"]]
-            , case model.userOrder.join of
-                ASC  -> th [align "right", class "dates"] [a [href "#users/joined_d/0"] [text "Join date ▲"]]
-                DESC -> th [align "right", class "dates"] [a [href "#users/joined/0"] [text "Join date ▼"]]
-                None -> th [align "right", class "dates"] [a [href "#users/joined/0"] [text "Join date"]]
+    let
+      nameColumn = 
+        if model.userSort == Name then
+          text "User name "
+        else
+          a [href "#users/name/0"] [text "User name "]
+      postColumn = 
+        if model.userSort == Posts then
+          text "Post count  "
+        else
+          a [href "#users/posts/0"] [text "Post count "]
+      joinColumn = 
+        if model.userSort == Joined then
+          text "Join date "
+        else
+          a [href "#users/joined/0"] [text "Join date "]
+    in
+      (makeHeader model.currentHash model)
+      ::
+      [ div []
+        [ makePNlink "Previous" model.userList.start -model.userList.count model.userList.prevlink
+        , text " "
+        , makePNlink "Next" model.userList.start model.userList.count model.userList.nextlink
+        ]
+      , table [class "tagstable"]
+        ( [ thead [] 
+            [ tr [] 
+              [ case model.userOrder.name of
+                  ASC  -> th [align "left", class "usernames"] (nameColumn :: [a [href "#users/toggle/0"] [text "▲"]])
+                  DESC -> th [align "left", class "usernames"] (nameColumn :: [a [href "#users/toggle/0"] [text "▼"]])
+              , case model.userOrder.posts of
+                  ASC  -> th [align "right"] (postColumn :: [a [href "#users/toggle/1"] [text "▲"]])
+                  DESC -> th [align "right"] (postColumn :: [a [href "#users/toggle/1"] [text "▼"]])
+              , case model.userOrder.join of
+                  ASC  -> th [align "right", class "dates"] (joinColumn :: [a [href "#users/toggle/2"] [text "▲"]])
+                  DESC -> th [align "right", class "dates"] (joinColumn :: [a [href "#users/toggle/2"] [text "▼"]])
+              ]
             ]
           ]
+        ++
+          List.map viewMiniUser model.userList.users
+        )
+      , div []
+        [ makePNlink "Previous" model.userList.start -model.userList.count model.userList.prevlink
+        , text " "
+        , makePNlink "Next" model.userList.start model.userList.count model.userList.nextlink
         ]
-      ++
-        List.map viewMiniUser model.userList.users
-      )
-    , div []
-      [ makePNlink "Previous" model.userList.count model.userList.prevlink
-      , text " "
-      , makePNlink "Next" model.userList.count model.userList.nextlink
       ]
-    ]
 
 radio : String -> msg -> Bool -> Html msg
 radio value msg isChecked =
@@ -2219,7 +2282,7 @@ getUserName model name =
       , headers = []
       , url = url
       , body = Http.emptyBody
-      , expect = Http.expectJson (GotIndex "#users/name/") decodeTitleIndex
+      , expect = Http.expectJson (GotIndex "#users/") decodeTitleIndex
       , timeout = Nothing
       , tracker = Nothing
       }
@@ -2238,7 +2301,7 @@ getUserJoined model year =
       , headers = []
       , url = url
       , body = Http.emptyBody
-      , expect = Http.expectJson (GotIndex "#users/joined/") decodeTitleIndex
+      , expect = Http.expectJson (GotIndex "#users/") decodeTitleIndex
       , timeout = Nothing
       , tracker = Nothing
       }
@@ -2270,9 +2333,10 @@ decodeTagInfo =
     (JD.field "count" JD.int)
 
       
-getUsers: String -> Int -> Int -> Model -> Cmd Msg
-getUsers query start count model =
+getUsers: String -> Int -> Model -> Cmd Msg
+getUsers query start model =
   let
+    count = 25
     url = String.join "/" [model.backend, query, 
                            String.fromInt(start), String.fromInt(count)]
   in
@@ -2288,11 +2352,12 @@ getUsers query start count model =
 
 decodeUsers : JD.Decoder UserList
 decodeUsers =
-  JD.map5 UserList
+  JD.map6 UserList
     (JD.field "users"    (JD.list User.decodeMiniUser))
     (JD.field "prevlink"  JD.string)
     (JD.field "nextlink"  JD.string)
     (JD.field "thislink"  JD.string)
+    (JD.field "start"     JD.int)
     (JD.field "count"     JD.int)
 
 translateDesign : DesignID -> Model -> Cmd Msg
