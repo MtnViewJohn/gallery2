@@ -634,7 +634,7 @@ update msg model =
                 let
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
                 in
-                  ( {model_  | designList = zeroList }
+                  ( {model_  | designList = zeroList, userList = zeroUList }
                   , Cmd.batch
                     [ Nav.replaceUrl model_.key (makeUri "#user" [name, String.fromInt start, String.fromInt dcount])
                     , scrollToElement "CFAheader"
@@ -644,7 +644,8 @@ update msg model =
                 let
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
                 in
-                  ( model_, Cmd.batch
+                  ( {model_  | designList = zeroList, userList = zeroUList }
+                  , Cmd.batch
                     [ Nav.replaceUrl model_.key (makeUri "#user" [name, "0", String.fromInt dcount])
                     , scrollToElement "CFAheader"
                     ]
@@ -659,7 +660,7 @@ update msg model =
                 let
                   name = Maybe.withDefault "" (Url.percentDecode name_enc)
                 in
-                  ({model_ | designList = zeroList }
+                  ({model_ | designList = zeroList, userList = zeroUList }
                   , Cmd.batch
                     [ Nav.replaceUrl model_.key (makeUri "#faves" [name, String.fromInt start, String.fromInt dcount])
                     , scrollToElement "CFAheader"
@@ -673,7 +674,7 @@ update msg model =
                     LoggedIn u -> LoggedIn {u | unseen = 0}
                     _ -> model_.user
                 in
-                  ({model_ | designList = zeroList, user = user_}
+                  ({model_ | designList = zeroList, user = user_, userList = zeroUList}
                   , Cmd.batch
                     [ Nav.replaceUrl model_.key (makeUri "#newest" [String.fromInt start, String.fromInt dcount])
                     , scrollToElement "CFAheader"
@@ -684,7 +685,7 @@ update msg model =
               Oldest start count ->
                 updateDesigns "Oldest" model_ "oldest" start count
               OldestInit start ->
-                ({model_ | designList = zeroList }
+                ({model_ | designList = zeroList, userList = zeroUList }
                 , Cmd.batch
                   [ Nav.replaceUrl model_.key (makeUri "#oldest" [String.fromInt start, String.fromInt dcount])
                   , scrollToElement "CFAheader"
@@ -695,7 +696,7 @@ update msg model =
               Title start count ->
                 updateDesigns "Title" model_ "title" start count
               TitleInit start ->
-                ({model_ | designList = zeroList }
+                ({model_ | designList = zeroList, userList = zeroUList }
                 , Cmd.batch
                   [ Nav.replaceUrl model_.key (makeUri "#title" [String.fromInt start, String.fromInt dcount])
                   , scrollToElement "CFAheader"
@@ -706,7 +707,7 @@ update msg model =
               Popular start count ->
                 updateDesigns "Likes" model_ "popular" start count
               PopularInit start ->
-                ({model_ | designList = zeroList }
+                ({model_ | designList = zeroList, userList = zeroUList }
                 , Cmd.batch
                   [ Nav.replaceUrl model_.key (makeUri "#popular" ["0", String.fromInt dcount])
                   , scrollToElement "CFAheader"
@@ -715,7 +716,7 @@ update msg model =
               RandomDes seed start count ->
                 updateDesigns "Random" model_ ("random/" ++ (String.fromInt seed)) start count
               RandomInit seed start ->
-                ({model_ | designList = zeroList }
+                ({model_ | designList = zeroList, userList = zeroUList }
                 , Cmd.batch
                   [ Nav.replaceUrl model_.key (makeUri "#random" [String.fromInt seed, "0", String.fromInt dcount])
                   , scrollToElement "CFAheader"
@@ -732,7 +733,7 @@ update msg model =
                 let
                   tag = Maybe.withDefault "" (Url.percentDecode tag_enc)
                 in
-                  ({model_ | designList = zeroList }
+                  ({model_ | designList = zeroList, userList = zeroUList }
                   , Cmd.batch
                     [ Nav.replaceUrl model_.key (makeUri "#tag" [tag, "0", String.fromInt dcount])
                     , scrollToElement "CFAheader"
@@ -809,7 +810,9 @@ update msg model =
                       "joined" -> Joined
                       _ -> Name
                   in
-                    ( {model_ | userSort = newUserSort}
+                    ( {model_ | userSort = newUserSort
+                              , designList = zeroList
+                      }
                     , Nav.replaceUrl model.key "#users/0"
                     )
               UserNameIndex name ->
