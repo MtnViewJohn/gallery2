@@ -6,6 +6,7 @@ echo "Compiling..."
 
 mkdir build 2>/dev/null || true
 elm make --optimize src/Main.elm --output build/main.js
+elm make --optimize src/Home.elm --output build/home.js
 
 # concat JS together
 # cat assets/*.js build/main-elm.js > build/main.js
@@ -25,6 +26,12 @@ then
   --create_source_map build/main.map \
   --jscomp_off uselessCode
   # cp build/main.js build/main-min.js
+  "$java_exe" -jar "$closure_jar" \
+  --js build/home.js \
+  --js_output_file build/home-min.js \
+  --create_source_map build/home.map \
+  --jscomp_off uselessCode
+  # cp build/home.js build/home-min.js
 else
   curl --output build/main-min.js \
     --data output_info=errors \
@@ -36,6 +43,7 @@ fi
 echo "Compressing..."
 
 gzip -9 <build/main-min.js >/Users/john/Projects/cfa/gallery2/build/main.js.gz
+gzip -9 <build/home-min.js >/Users/john/Projects/cfa/gallery2/build/home.js.gz
 
 echo "Done!"
 
