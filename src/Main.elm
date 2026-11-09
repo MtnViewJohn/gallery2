@@ -572,7 +572,10 @@ update msg model =
                   LoggedIn user ->
                     if id == 0 then
                       ( {model_ | editDesign = Nothing, viewMode = Editing, errorMessage = ""}
-                      , Task.perform LoadDesign Time.now
+                      , Cmd.batch
+                        [ Task.perform LoadDesign Time.now
+                        , scrollToElement "CFAheader"
+                        ]
                       )
                     else
                       let
@@ -587,7 +590,10 @@ update msg model =
                                     , pendingLoad = True
                                     , title = "Gallery - Edit Design"
                             }
-                          , loadEditDesign designid model_
+                          , Cmd.batch
+                            [ loadEditDesign designid model_
+                            , scrollToElement "CFAheader"
+                            ]
                           )
                         Just ddesign ->
                           ( {model_ | editDesign = Just <| Design.makeEDesign ddesign.design
@@ -595,7 +601,10 @@ update msg model =
                                     , errorMessage = ""
                                     , title = "Gallery - Edit Design: " ++ ddesign.design.title
                             }
-                          , getInfo designid model_
+                          , Cmd.batch
+                            [ getInfo designid model_
+                            , scrollToElement "CFAheader"
+                            ]
                           )
                   _ -> (model_, Cmd.none)
               EditTags id ->
