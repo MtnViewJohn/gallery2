@@ -672,10 +672,10 @@ thumbImage design =
   in
     case design.tiled of
       Untiled ->
-        span [onClick (FocusClick, design.designid)]
+        span [ class "link", onClick (FocusClick, design.designid)]
              [ img [ class "image", src design.thumblocation, alt "design thumbnail"] []]
       Hfrieze ->
-        span [onClick (FocusClick, design.designid)]
+        span [ class "link", onClick (FocusClick, design.designid)]
           [ img 
             [ class "image"
             , src "empty300.png"
@@ -684,7 +684,7 @@ thumbImage design =
             , alt "design thumbnail"
             ] []]
       Vfrieze ->
-        span [ onClick (FocusClick, design.designid)]
+        span [ class "link", onClick (FocusClick, design.designid)]
           [ img 
             [ class "image"
             , src "empty300.png"
@@ -693,7 +693,7 @@ thumbImage design =
             , alt "design thumbnail"
             ] []]
       Tiled ->
-        span [ onClick (FocusClick, design.designid)]
+        span [ class "link", onClick (FocusClick, design.designid)]
           [ img 
             [ class "image"
             , src "empty300.png"
@@ -938,33 +938,33 @@ view cfg design =
       [ if addHRs then
           hr [] []
         else
-          text ""
-          , div [class "khomut"]
-            [ span 
-              [ style "visibility" <| if cfg.prev == nonDesign then "hidden" else "visible"
-              , class "pcnbutton prevbutton"
-              , onClick (FocusClick,cfg.prev)
-              , title "Previous design."
-              ] []
-            , text " "
-            , span 
-              [ style "visibility" <|
-                      if cfg.prev == nonDesign && cfg.next == nonDesign then 
-                        "hidden" 
-                      else
-                        "visible"
-              , class "pcnbutton closebutton"
-              , onClick (DismissDesign,design.design.designid)
-              , title "Close this design"
-              ] []
-            , text " "
-            , span 
-              [ style "visibility" <| if cfg.next == nonDesign then "hidden" else "visible"
-              , class "pcnbutton nextbutton"
-              , onClick (FocusClick,cfg.next)
-              , title "Next design."
-              ] []
-            ]
+        text ""
+      , div [class "khomut"]
+        [ span 
+          [ style "visibility" <| if cfg.prev == nonDesign then "hidden" else "visible"
+          , class "pcnbutton prevbutton"
+          , onClick (FocusClick,cfg.prev)
+          , title "Previous design."
+          ] []
+        , text " "
+        , span 
+          [ style "visibility" <|
+                  if cfg.prev == nonDesign && cfg.next == nonDesign then 
+                    "hidden" 
+                  else
+                    "visible"
+          , class "pcnbutton closebutton"
+          , onClick (DismissDesign,design.design.designid)
+          , title "Close this design"
+          ] []
+        , text " "
+        , span 
+          [ style "visibility" <| if cfg.next == nonDesign then "hidden" else "visible"
+          , class "pcnbutton nextbutton"
+          , onClick (FocusClick,cfg.next)
+          , title "Next design."
+          ] []
+        ]
       , div (fullImageAttributes design.design)
         [ if design.design.tiled == Untiled then
             img [class "image", src design.design.imagelocation, alt "cfdg image"] []
@@ -1055,7 +1055,7 @@ view cfg design =
       table [class "med_thumbtable", id ("design" ++ (idStr design.design.designid))]
         [ tr []
           [ td [class "med_thumbcell"]
-            [ span  [ onClick (FocusClick, design.design.designid) ]
+            [ span  [ class "link", onClick (FocusClick, design.design.designid) ]
                     [ img [ class "image", src design.design.thumblocation, alt "design thumbnail"] []]
             ]
           ]
@@ -1067,7 +1067,7 @@ view cfg design =
       table [class "sm_thumbtable", id ("design" ++ (idStr design.design.designid))]
         [ tr []
           [ td [class "sm_thumbcell"]
-            [ thumbLink cfg "" design.design.designid
+            [ thumbLink cfg "link" design.design.designid
               [ img [ class "image", src design.design.smthumblocation, alt "design thumbnail"] []]
             ]
           , td [class "sm_thumbinfo"] (viewDesignInfo size cfg design)
