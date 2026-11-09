@@ -271,7 +271,7 @@ encodeDesign record =
   , Http.stringPart "ccURI" record.design.ccURI
   , Http.stringPart "cclicense" record.ccLicense
   , Http.stringPart "designid" <| idStr record.design.designid
-  , Http.stringPart "tags" <| String.join " " record.design.tags
+  , Http.stringPart "tags" <| String.join " " (record.newTag :: record.design.tags)
   , Http.stringPart "notes" record.design.notes
   , Http.stringPart "tiled" <| tiled2Str record.design.tiled
   , Http.stringPart "title" record.design.title
