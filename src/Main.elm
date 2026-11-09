@@ -1259,7 +1259,9 @@ update msg model =
               (False, True) -> "Characters were discarded!"
               (False,False) -> ""
           in
-            ({model | cfdg3text = cfdg3info.text, errorMessage = errorMessage_}, Cmd.none)
+            ({model | cfdg3text = cfdg3info.text, errorMessage = errorMessage_}
+            , scrollToElement "CFAheader"
+            )
         Err error ->
           (errorModel error "Translation" model, Cmd.none)
     DesignStatusUpdated updateResult -> case updateResult of
