@@ -1388,7 +1388,7 @@ makeUpBar pending dlist =
     if String.isEmpty dlist.prevlink then
       text ""
     else
-      div [class "khomut"]
+      div [class "khomut link"]
       [ img
         [ src "graphics/more_up.png"
         , onClick <| LoadDesigns dlist.prevlink
@@ -1405,7 +1405,7 @@ makeDownBar pending dlist =
     if String.isEmpty dlist.nextlink then
       div [class "khomut"] [img [src "graphics/khomut.png", alt "No designs", width 200, height 64] []]
     else
-      div [class "khomut"]
+      div [class "khomut link"]
       [ img
         [ src "graphics/more_down.png"
         , onClick <| LoadDesigns dlist.nextlink
