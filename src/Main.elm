@@ -290,6 +290,8 @@ type Route
   | PopularInit Int
   | RandomDes Int Int Int
   | RandomInit Int Int
+  | PopRandomDes Int Int Int
+  | PopRandomInit Int Int
   | RandomSeed
   | Tag String Int Int
   | TagInit String Int
@@ -331,6 +333,8 @@ router =
     , Url.map PopularInit (Url.s "popular" </> int)
     , Url.map RandomDes (Url.s "random" </> int </> int </> int)
     , Url.map RandomInit (Url.s "random" </> int </> int)
+    , Url.map PopRandomDes (Url.s "popularrandom" </> int </> int </> int)
+    , Url.map PopRandomInit (Url.s "popularrandom" </> int </> int)
     , Url.map RandomSeed (Url.s "random")
     , Url.map Tag (Url.s "tag" </> Url.string </> int </> int)
     , Url.map TagInit (Url.s "tag" </> Url.string </> int)
@@ -728,6 +732,15 @@ update msg model =
                 ({model_ | designList = zeroList, userList = zeroUList }
                 , Cmd.batch
                   [ Nav.replaceUrl model_.key (makeUri "#random" [String.fromInt seed, "0", String.fromInt dcount])
+                  , scrollToElement "CFAheader"
+                  ]
+                )
+              PopRandomDes seed start count ->
+                updateDesigns "Popular Random" model_ ("popularrandom/" ++ (String.fromInt seed)) start count
+              PopRandomInit seed start ->
+                ({model_ | designList = zeroList, userList = zeroUList }
+                , Cmd.batch
+                  [ Nav.replaceUrl model_.key (makeUri "#popularrandom" [String.fromInt seed, "0", String.fromInt dcount])
                   , scrollToElement "CFAheader"
                   ]
                 )
@@ -1830,7 +1843,7 @@ view model =
             , viewMiniList "newbie" "Newest contributors:" "" model
             , viewMiniList "popula" "Some popular designs:" "#popular/0" model
             , viewMiniList "random" "Some random designs:" 
-                ("#random/" ++ (String.fromInt model.miniSeed) ++ "/0") model
+                ("#popularrandom/" ++ (String.fromInt model.miniSeed) ++ "/0") model
             ]
       )
     , div [ id "CFAfooter" ] []
