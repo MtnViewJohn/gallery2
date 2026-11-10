@@ -924,6 +924,36 @@ viewDesignInfo size cfg design =
         )
       ]
 
+pcndiv : ViewConfig -> DisplayDesign -> Html MsgId
+pcndiv cfg design =
+  div [class "khomut"]
+  [ span 
+    [ style "visibility" <| if cfg.prev == nonDesign then "hidden" else "visible"
+    , class "pcnbutton prevbutton"
+    , onClick (FocusClick,cfg.prev)
+    , title "Previous design."
+    ] []
+  , text " "
+  , span 
+    [ style "visibility" <|
+            if cfg.prev == nonDesign && cfg.next == nonDesign then 
+              "hidden" 
+            else
+              "visible"
+    , class "pcnbutton closebutton"
+    , onClick (DismissDesign,design.design.designid)
+    , title "Close this design"
+    ] []
+  , text " "
+  , span 
+    [ style "visibility" <| if cfg.next == nonDesign then "hidden" else "visible"
+    , class "pcnbutton nextbutton"
+    , onClick (FocusClick,cfg.next)
+    , title "Next design."
+    ] []
+  ]
+
+
 view : ViewConfig -> DisplayDesign -> Html MsgId
 view cfg design =
   let
@@ -939,32 +969,7 @@ view cfg design =
           hr [] []
         else
         text ""
-      , div [class "khomut"]
-        [ span 
-          [ style "visibility" <| if cfg.prev == nonDesign then "hidden" else "visible"
-          , class "pcnbutton prevbutton"
-          , onClick (FocusClick,cfg.prev)
-          , title "Previous design."
-          ] []
-        , text " "
-        , span 
-          [ style "visibility" <|
-                  if cfg.prev == nonDesign && cfg.next == nonDesign then 
-                    "hidden" 
-                  else
-                    "visible"
-          , class "pcnbutton closebutton"
-          , onClick (DismissDesign,design.design.designid)
-          , title "Close this design"
-          ] []
-        , text " "
-        , span 
-          [ style "visibility" <| if cfg.next == nonDesign then "hidden" else "visible"
-          , class "pcnbutton nextbutton"
-          , onClick (FocusClick,cfg.next)
-          , title "Next design."
-          ] []
-        ]
+      , pcndiv cfg design
       , div (fullImageAttributes design.design)
         [ if design.design.tiled == Untiled then
             img [class "image", src design.design.imagelocation, alt "cfdg image"] []
@@ -1029,6 +1034,7 @@ view cfg design =
             ]
           ]
         ]
+      , pcndiv cfg design
       , if addHRs then
           hr [] []
         else
