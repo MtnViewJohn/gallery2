@@ -1040,10 +1040,19 @@ update msg model =
           ( {model | user = LoggedIn user, errorInfo = Ok "Login success"}
           , Nav.replaceUrl model.key "#newest/0"
           )
-        Err error ->
-          ( {model | user = NotLoggedIn "login failed", errorInfo = Err error }
-          , Cmd.none
-          )
+        Err error -> case error of
+          Http.BadStatus 403 ->
+            ( {model | user = NotLoggedIn "login to forum first", errorInfo = Err error }
+            , Cmd.none
+            )
+          Http.BadStatus _ ->
+            ( {model | user = NotLoggedIn "server failure", errorInfo = Err error }
+            , Cmd.none
+            )
+          _ ->
+            ( {model | user = NotLoggedIn "login failed", errorInfo = Err error }
+            , Cmd.none
+            )
     SessionUser loginResult ->
       case loginResult of
         Ok user_ ->
