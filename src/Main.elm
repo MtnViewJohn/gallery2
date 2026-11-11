@@ -1381,9 +1381,10 @@ makePNlink type_ start count url =
       else
         String.fromInt (abs count)
   in
-    a [ href ("#users/" ++ countUrl), 
-        style "visibility" <| if (String.isEmpty url) then "hidden" else "visible"]
-      [ b [] [text (type_ ++ " " ++ countText)]]
+    a [ href ("#users/" ++ countUrl)
+      , class "pnlink"
+      , style "visibility" <| if (String.isEmpty url) then "hidden" else "visible"
+      ] [ b [] [text (type_ ++ " " ++ countText)]]
 
 makeUpBar : Bool -> DesignList -> Html Msg
 makeUpBar pending dlist =
