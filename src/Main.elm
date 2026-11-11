@@ -146,6 +146,7 @@ type alias Model =
   , userList : UserList
   , userOrder : UserOrder
   , userSort : UserSort
+  , userAll : Bool
   , errorMessage : String
   , initUrl : String
   , currentHash : String
@@ -187,6 +188,7 @@ initModel backend loc key =
     , userList          = zeroUList
     , userOrder         = UserOrder ASC DESC ASC
     , userSort          = Name
+    , userAll           = False
     , errorMessage      = ""
     , initUrl           = Url.toString loc
     , currentHash       = Maybe.withDefault "" loc.fragment
@@ -377,6 +379,7 @@ type Msg
   | NewMiniSeed Int Int
   | LoadDesign Posix
   | GetYear Posix
+  | ToggleUserAll
   | NewDesign (Result Http.Error DesignTags)
   | NewEditDesign (Result Http.Error Design.EditDesign)
   | NewDesigns (Result Http.Error DesignList)
@@ -954,6 +957,8 @@ update msg model =
         _ -> (model, Cmd.none)
     GetYear time ->
       ({model | currentYear = Time.toYear Time.utc time}, Cmd.none)
+    ToggleUserAll ->
+      ({model | userAll = not model.userAll}, Nav.replaceUrl model.key "#users/0")
     NewDesign designResult ->
       case designResult of
         Ok dt ->
@@ -1544,9 +1549,21 @@ viewUsers model =
       (makeHeader model.currentHash model)
       ::
       [ div []
-        [ makePNlink "Previous" model.userList.start -model.userList.count model.userList.prevlink
-        , text " "
-        , makePNlink "Next" model.userList.start model.userList.count model.userList.nextlink
+        [ label []
+          [ text "Display users with uploads "
+          , input 
+            [type_ "checkbox"
+            , class "toggle-switch"
+            , checked model.userAll
+            , onClick ToggleUserAll
+            ] []
+          , text " Display all users"
+          ]
+        , p []
+          [ makePNlink "Previous" model.userList.start -model.userList.count model.userList.prevlink
+          , text " "
+          , makePNlink "Next" model.userList.start model.userList.count model.userList.nextlink
+          ]
         ]
       , table [class "tagstable"]
         ( [ thead [] 
@@ -2298,11 +2315,11 @@ getOldest model year =
 getUserName : Model -> String -> Cmd Msg
 getUserName model name =
   let
-    url =
-      if model.userOrder.name == DESC then
-        model.backend ++ "/descusernameindex/" ++ (Url.percentEncode name)
-      else
-        model.backend ++ "/usernameindex/" ++ (Url.percentEncode name)
+    url = case (model.userOrder.name, model.userAll) of
+      ( ASC, False) -> model.backend ++ "/usernameindex/" ++ (Url.percentEncode name) ++ "/0/0"
+      (DESC, False) -> model.backend ++ "/usernameindex/" ++ (Url.percentEncode name) ++ "/1/0"
+      ( ASC,  True) -> model.backend ++ "/usernameindex/" ++ (Url.percentEncode name) ++ "/0/1"
+      (DESC,  True) -> model.backend ++ "/usernameindex/" ++ (Url.percentEncode name) ++ "/1/1"
   in
     maybeRiskyRequest model.backend
       { method = "GET"
@@ -2317,11 +2334,11 @@ getUserName model name =
 getUserJoined : Model -> Int -> Cmd Msg
 getUserJoined model year =
   let
-    url =
-      if model.userOrder.join == DESC then
-        model.backend ++ "/descuserjoinedindex/" ++ (String.fromInt year)
-      else
-        model.backend ++ "/userjoinedindex/" ++ (String.fromInt year)
+    url = case (model.userOrder.join, model.userAll) of
+      ( ASC, False) -> model.backend ++ "/userjoinedindex/" ++ (String.fromInt year) ++ "/0/0"
+      (DESC, False) -> model.backend ++ "/userjoinedindex/" ++ (String.fromInt year) ++ "/1/0"
+      ( ASC,  True) -> model.backend ++ "/userjoinedindex/" ++ (String.fromInt year) ++ "/0/1"
+      (DESC,  True) -> model.backend ++ "/userjoinedindex/" ++ (String.fromInt year) ++ "/1/1"
   in
     maybeRiskyRequest model.backend
       { method = "GET"
@@ -2363,7 +2380,11 @@ decodeTagInfo =
 getUsers: String -> Int -> Model -> Cmd Msg
 getUsers query start model =
   let
-    count = 25
+    count = 
+      if model.userAll then
+        -25
+      else
+        25
     url = String.join "/" [model.backend, query, 
                            String.fromInt(start), String.fromInt(count)]
   in
