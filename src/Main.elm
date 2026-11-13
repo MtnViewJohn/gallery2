@@ -2162,19 +2162,17 @@ decodeDesignId =
 loginUser : Model -> Cmd Msg
 loginUser model =
   let
-    url = makeUri 
-      model.backend
-      [ "login"
-      , model.loginform.user
-      , model.loginform.password
-      , if model.loginform.remember then "1" else "0"
+    body = Http.multipartBody
+      [ Http.stringPart "user" model.loginform.user
+      , Http.stringPart "password" model.loginform.password
+      , Http.stringPart "remember" (if model.loginform.remember then "1" else "0")
       ]
   in
     maybeRiskyRequest model.backend
       { method = "POST"
       , headers = []
-      , url = url
-      , body = Http.emptyBody
+      , url = model.backend ++ "/login"
+      , body = body
       , expect = Http.expectJson NewUser decodeUser
       , timeout = Nothing
       , tracker = Nothing
