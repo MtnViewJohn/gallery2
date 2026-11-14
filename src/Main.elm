@@ -1019,10 +1019,10 @@ update msg model =
                       , showFans = False
                       , pendingLoad = False
                       , errorInfo = Ok "New designs"}
-            , if model.designMode == Design.Small then
-                scroll
-              else
+            , if (model.designMode == Design.Large) || (model.designMode == Design.Medium) then
                 Cmd.batch <| scroll :: (List.map (getCfdgfromDesign model) (Array.toList designs.designs))
+              else
+                scroll
             )
         Err error ->
           ({model | designList = zeroList, errorInfo = Err error, pendingLoad = False}, Cmd.none)

@@ -968,7 +968,7 @@ view cfg design =
       [ if addHRs then
           hr [] []
         else
-        text ""
+          text ""
       , pcndiv cfg design
       , div (fullImageAttributes design.design)
         [ if design.design.tiled == Untiled then
