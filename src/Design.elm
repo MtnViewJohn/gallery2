@@ -773,35 +773,38 @@ thumbLink cfg linkClass id contents =
 
 viewEditDeleteButtons : Bool -> ViewConfig -> DisplayDesign -> List (Html MsgId)
 viewEditDeleteButtons icons cfg design =
-  if canModify design.design.owner cfg.currentUser then  
-    if cfg.readyToDelete == design.design.designid then
-      [ span  [ onClick (CancelDelete,design.design.designid), title "Cancel deletion."
-              , class "keepbutton"
-              ] [ text <| if icons then "" else "Cancel"]
-      , text " "
-      , span  [ onClick (DeleteClick,design.design.designid), title "Confirm deletion."
-              , class "confirmbutton"
-              ] [ text <| if icons then "" else "Confirm"]
-      , text " "
-      ]
-    else
-      [ span  [ onClick (DeleteClick,design.design.designid), title "Delete this design."
-              , class "button deletebutton" 
-              ] [ text  <| if icons then "" else " Delete "]
-      , text " "
-      , a [ href ("#edit/" ++ (idStr design.design.designid)), title "Edit this design."
-          , class "button editbutton"
-          ] [ text  <| if icons then "" else " Edit "]
-      , text " "
-      ]
+  if cfg.miniListMode then
+    [ ]
   else
-    if not icons && canTag design.design.owner cfg.currentUser then
-      [ a [ href ("#edittags/" ++ (idStr design.design.designid)), title "Edit this design's tags."
-          , class "button editbutton"
-          ] [ text "Edit Tag"]
-      ]
+    if canModify design.design.owner cfg.currentUser then  
+      if cfg.readyToDelete == design.design.designid then
+        [ span  [ onClick (CancelDelete,design.design.designid), title "Cancel deletion."
+                , class "keepbutton"
+                ] [ text <| if icons then "" else "Cancel"]
+        , text " "
+        , span  [ onClick (DeleteClick,design.design.designid), title "Confirm deletion."
+                , class "confirmbutton"
+                ] [ text <| if icons then "" else "Confirm"]
+        , text " "
+        ]
+      else
+        [ span  [ onClick (DeleteClick,design.design.designid), title "Delete this design."
+                , class "button deletebutton" 
+                ] [ text  <| if icons then "" else " Delete "]
+        , text " "
+        , a [ href ("#edit/" ++ (idStr design.design.designid)), title "Edit this design."
+            , class "button editbutton"
+            ] [ text  <| if icons then "" else " Edit "]
+        , text " "
+        ]
     else
-      [ ]
+      if not icons && canTag design.design.owner cfg.currentUser then
+        [ a [ href ("#edittags/" ++ (idStr design.design.designid)), title "Edit this design's tags."
+            , class "button editbutton"
+            ] [ text "Edit Tag"]
+        ]
+      else
+        [ ]
 
 
 
