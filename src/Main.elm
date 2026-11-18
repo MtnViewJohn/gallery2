@@ -1232,18 +1232,13 @@ update msg model =
             designList = model.designList
             designs_ = Array.filter (\dd -> dd.design.designid /= designid) designList.designs
             designList_ = {designList | designs = designs_}
-            cmd_ = 
-              if Array.isEmpty designs_ then
-                Nav.pushUrl model.key "#"
-              else
-                Nav.pushUrl model.key ("#" ++ designList_.thislink)
           in
             ( { model | designList = designList_, mainDesign = nonDesign, showFans = False
-                    , errorInfo = Ok "Design deleted"}
-            , cmd_
-            )
+                      , designToDelete = nonDesign, errorInfo = Ok "Design deleted"}
+            , Cmd.none)
         Err error ->
-          ({model | errorInfo = Err error}, Nav.pushUrl model.key "#error/Delete%20failed%2e")
+          ({model | errorInfo = Err error, designToDelete = nonDesign}
+          , Nav.pushUrl model.key "#error/Delete%20failed%2e")
     UploadResponse uploadResponse ->
       case uploadResponse of
         Ok dt -> 
