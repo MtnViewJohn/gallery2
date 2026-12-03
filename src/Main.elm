@@ -1886,6 +1886,8 @@ view model =
 
 -- HTTP
 
+humanCookie = Http.header "Cookie" "human=4; path=/; max-age=2592000"
+
 maybeRiskyRequest : String -> (
     { method : String
     , headers : List Http.Header
@@ -1896,11 +1898,14 @@ maybeRiskyRequest : String -> (
     , tracker : Maybe String
     }
   -> Cmd msg)
-maybeRiskyRequest backend =
-  if String.contains "localhost" backend then
-    Http.riskyRequest
-  else
-    Http.request
+maybeRiskyRequest backend req =
+  let
+    newreq = {req | headers = humanCookie :: req.headers}
+  in
+    if String.contains "localhost" backend then
+      Http.riskyRequest newreq
+    else
+      Http.request newreq
 
 
 myExpectJson : (Result HttpError18 a -> msg) -> JD.Decoder a -> Http.Expect msg
